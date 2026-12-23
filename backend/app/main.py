@@ -1,4 +1,7 @@
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from app.services.text_analysis import analyze_text
 
 app = FastAPI(title="SpeakScore AI")
 
@@ -25,5 +28,13 @@ def words_per_minute(words: int, seconds: int):
     return {"wpm": words / seconds * 60}
 
 
+class TextRequest(BaseModel):
+    text: str
 
-    
+
+@app.post("/analyze-text")
+def analyze_text_endpoint(body: TextRequest):
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="text cannot be empty")
+    return analyze_text(body.text)
+
