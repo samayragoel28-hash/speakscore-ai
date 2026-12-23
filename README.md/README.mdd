@@ -1,0 +1,103 @@
+
+
+# SpeakScore AI
+
+SpeakScore AI is an AI-powered English speaking practice platform.
+
+It helps users improve their English speaking skills by giving them scores and explaining **why they received those scores**.
+
+> This project is still in development. Check `docs/architecture.md` for the current progress.
+
+## Features
+
+- Backend built using FastAPI.
+- Checks spoken text for word count and filler words.
+- Measures vocabulary variety.
+- Gives fluency and vocabulary scores.
+- Shows evidence and confidence behind the scores.
+- Allows users to upload audio files.
+- Detects pauses in speech using Librosa.
+- React frontend is ready with sample data. Backend connection is still pending.
+
+## Technologies Used
+
+- Python
+- FastAPI
+- Librosa
+- React
+- TypeScript
+- Tailwind CSS
+
+**Planned technologies:** faster-whisper, SQLite and an LLM API.
+
+## How to Run the Backend
+
+1. Open the terminal.
+2. Go to the backend folder:
+
+```bash
+cd backend
+```
+
+3. Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+4. Activate it:
+
+```bash
+.venv\Scripts\activate
+```
+
+5. Install the required packages:
+
+```bash
+pip install -r requirements.txt
+```
+
+6. Start the backend server:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Open this link to check the backend API:
+
+`http://127.0.0.1:8000/docs`
+
+## How to Run the Frontend
+
+1. Open another terminal.
+2. Go to the frontend folder:
+
+```bash
+cd frontend
+```
+
+3. Install the required packages:
+
+```bash
+npm install
+```
+
+4. Start the frontend:
+
+```bash
+npm run dev
+```
+
+## Future Plans
+
+- Add Whisper for converting speech into text.
+- Add AI-based grammar feedback.
+- Save user speaking history using SQLite.
+- Remember users' common mistakes.
+- Add pronunciation checking.
+- Test the scores against human ratings.
+
+## Disclaimer
+
+SpeakScore AI provides scores for English speaking practice. These are not official IELTS scores or bands.
+
