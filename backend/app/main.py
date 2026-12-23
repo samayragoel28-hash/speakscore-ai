@@ -12,6 +12,7 @@ def health_check():
 def greet(name: str):
     return {"message": f"Hello {name}, ready to practice speaking?"}
 
+
 @app.get("/double/{number}")
 def double(number: int):
     return {"result": number * 2}
@@ -23,3 +24,6 @@ def words_per_minute(words: int, seconds: int):
         raise HTTPException(status_code=400, detail="seconds must be greater than 0")
     return {"wpm": words / seconds * 60}
 
+
+
+    
