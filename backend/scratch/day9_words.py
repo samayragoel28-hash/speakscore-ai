@@ -35,3 +35,7 @@ speech_start = words[0]["start"]
 speech_end = words[-1]["end"]
 minutes = (speech_end - speech_start) / 60
 print("WPM:", round(len(words) / minutes))
+
+speech_seconds = 18.3  # Librosa se, sample2.wav ke liye
+print("Speaking rate:", round(len(words) / minutes))
+print("Articulation rate:", round(len(words) / speech_seconds * 60))

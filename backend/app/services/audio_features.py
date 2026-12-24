@@ -23,3 +23,5 @@ def analyze_pauses(file_path: str, top_db: int = 30, min_pause: float = 0.5) -> 
         "longest_pause_seconds": round(max(pauses), 1) if pauses else 0.0,
     }
 
+
+

@@ -3,6 +3,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from app.services.audio_conversion import convert_to_wav
+from app.services.transcription import transcribe_wav
+
 router = APIRouter()
 
 UPLOAD_DIR = Path("uploads")
@@ -11,18 +14,49 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {".wav", ".mp3", ".m4a", ".webm", ".ogg", ".mp4", ".aac"}
 
 
-@router.post("/upload-audio")
-async def upload_audio(file: UploadFile = File(...)):
+def save_upload(file: UploadFile) -> Path:
     extension = Path(file.filename).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {extension}")
 
-    saved_name = f"{uuid.uuid4().hex}{extension}"
-    content = await file.read()
-    (UPLOAD_DIR / saved_name).write_bytes(content)
+    saved_path = UPLOAD_DIR / f"{uuid.uuid4().hex}{extension}"
+    saved_path.write_bytes(file.file.read())
+    return saved_path
+
+
+@router.post("/upload-audio")
+def upload_audio(file: UploadFile = File(...)):
+    saved_path = save_upload(file)
+    return {
+        "original_name": file.filename,
+        "saved_as": saved_path.name,
+        "size_kb": round(saved_path.stat().st_size / 1024, 1),
+    }
+
+
+@router.post("/assessments")
+def create_assessment(file: UploadFile = File(...)):
+    saved_path = save_upload(file)
+
+    try:
+        wav_path = convert_to_wav(saved_path)
+    except RuntimeError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    result = transcribe_wav(wav_path)
+    low_conf = [w["word"] for w in result["words"] if w["prob"] < 0.4]
 
     return {
         "original_name": file.filename,
-        "saved_as": saved_name,
-        "size_kb": round(len(content) / 1024, 1),
+        "transcript": result["text"],
+        "duration_seconds": result["duration_seconds"],
+        "word_count": len(result["words"]),
+        "words": result["words"],
     }
+
+
+        
+
+   
+
+   
