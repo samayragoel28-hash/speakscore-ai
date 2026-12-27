@@ -1,7 +1,12 @@
 import uuid
+from app.services.text_analysis import analyze_text
+from app.services.audio_features import analyze_pauses
+from app.services.fluency_features import compute_rates
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+
+
 
 from app.services.audio_conversion import convert_to_wav
 from app.services.transcription import transcribe_wav
@@ -45,12 +50,18 @@ def create_assessment(file: UploadFile = File(...)):
 
     result = transcribe_wav(wav_path)
     low_conf = [w["word"] for w in result["words"] if w["prob"] < 0.4]
-
+    pauses = analyze_pauses(str(wav_path))
+    rates = compute_rates(result["words"], pauses["speech_seconds"])
+    text_stats = analyze_text(result["text"])
     return {
         "original_name": file.filename,
         "transcript": result["text"],
         "duration_seconds": result["duration_seconds"],
         "word_count": len(result["words"]),
+        "low_confidence_words": low_conf,
+        "pauses": pauses,
+        "rates": rates,
+        "text_stats": text_stats,
         "words": result["words"],
     }
 
