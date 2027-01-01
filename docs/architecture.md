@@ -27,21 +27,22 @@ Our goal is not just to give marks, but also to show users their mistakes and ar
 We keep API routes and actual processing logic separate so that the code is easier to manage, understand and test.
 
 ## 📊 Current Project Progress
-
-| Feature | Status |
+| Component | Status |
 |---|---|
-| FastAPI server and API routes | Completed |
-| Filler word detection | Completed |
-| Vocabulary analysis | Completed |
-| Initial scoring system | Completed |
-| Audio upload | Completed |
-| Pause detection | Completed (API integration pending) |
-| Whisper speech-to-text | Planned |
-| Grammar feedback using AI | Planned |
+| FastAPI server, routers | Done |
+| Audio upload and ffmpeg conversion | Done |
+| Whisper transcription (prompted for fillers) | Done |
+| Pause detection (Librosa) | Done, wired to API |
+| Speaking and articulation rate | Done |
+| Filler word detection | Done (approximate, "like" is ambiguous) |
+| Vocabulary analysis (MATTR, repeated words) | Done |
+| Scoring v1 (fluency, vocabulary, overall) | Done, thresholds untuned |
+| Unit tests (pytest) | Done |
+| Grammar feedback (LLM) | Planned (Day 16-17) |
 | Database and speaking history | Planned |
-| Frontend and backend connection | Planned |
-| Pronunciation analysis | Planned |
-| Testing scores against human ratings | Planned |
+| Frontend connected to backend | Planned |
+| Pronunciation | Planned |
+| Validation against human ratings | Planned |
 
 ## ⚠️ Current Limitations
 

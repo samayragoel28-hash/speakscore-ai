@@ -4,6 +4,24 @@ import re
 # isliye ye count approximate hai. Hum isko score me "confidence: medium" bolenge.
 FILLERS = ["um", "uh", "er", "ah", "like", "you know", "i mean", "basically", "actually"]
 
+STOPWORDS = {
+    "the", "a", "an", "is", "are", "was", "were", "am", "be", "to", "of", "and",
+    "in", "it", "that", "this", "i", "you", "he", "she", "we", "they", "for",
+    "on", "with", "as", "at", "but", "so", "my", "me", "not", "do", "have",
+}
+
+
+def repeated_words(tokens: list[str], top_n: int = 3) -> list[dict]:
+    """Sabse zyada repeat hue content words (stopwords aur fillers ke bina)."""
+    skip = STOPWORDS | {"um", "uh", "umm", "like", "er", "ah", "hmm"}
+    counts = {}
+    for t in tokens:
+        if t not in skip and len(t) > 2:
+            counts[t] = counts.get(t, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+    return [{"word": w, "count": c} for w, c in ranked[:top_n] if c > 1]
+
+
 
 def tokenize(text: str) -> list[str]:
     """Text ko lowercase words ki list me todta hai: "Hello, World!" -> ["hello", "world"]"""
@@ -63,4 +81,5 @@ def analyze_text(text: str) -> dict:
         "fillers": fillers["breakdown"],
         "avg_sentence_length": round(average_sentence_length(text), 1),
         "mattr": round(mattr(tokens), 2),
+        "repeated_words": repeated_words(tokens),
     }
