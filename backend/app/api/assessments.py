@@ -61,7 +61,7 @@ def create_assessment(file: UploadFile = File(...)):
         "low_confidence_words": low_conf,
         "pauses": pauses,
         "rates": rates,
-        "text_stats": text_stats,
+         "text_stats": text_stats,
         "words": result["words"],
     }
 

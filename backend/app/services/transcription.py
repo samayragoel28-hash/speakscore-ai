@@ -1,6 +1,10 @@
 import librosa
 from faster_whisper import WhisperModel
 
+# Whisper default me um/uh hata deta hai. Ye prompt usse fillers likhne ki taraf jhukata hai.
+# Test me: bina prompt 0 fillers, prompt ke saath 6 pakde gaye.
+FILLER_PROMPT = "Um, uh, so, like, you know, I mean, uh, well, um."
+
 _model = None
 
 
@@ -14,7 +18,13 @@ def get_model() -> WhisperModel:
 
 def transcribe_wav(wav_path) -> dict:
     audio, _ = librosa.load(str(wav_path), sr=16000)
-    segments, info = get_model().transcribe(audio, language="en", word_timestamps=True)
+
+    segments, info = get_model().transcribe(
+        audio,
+        language="en",
+        word_timestamps=True,
+        initial_prompt=FILLER_PROMPT,
+    )
 
     words = []
     for seg in segments:
@@ -31,3 +41,4 @@ def transcribe_wav(wav_path) -> dict:
         "duration_seconds": round(float(info.duration), 1),
         "words": words,
     }
+
