@@ -10,14 +10,17 @@ def tokenize(text: str) -> list[str]:
     return re.findall(r"[a-z']+", text.lower())
 
 
+FILLERS = [r"u+m+", r"u+h+", r"e+r+", r"a+h+", r"h+m+", "like", "you know", "i mean", "basically", "actually"]
+
+
 def count_fillers(text: str) -> dict:
-    """Har filler kitni baar aaya. \\b = word boundary, taaki 'um' 'umbrella' me match na ho."""
     lowered = text.lower()
     found = {}
     for filler in FILLERS:
-        n = len(re.findall(rf"\b{re.escape(filler)}\b", lowered))
-        if n > 0:
-            found[filler] = n
+        matches = re.findall(rf"\b{filler}\b", lowered)
+        if matches:
+            key = "um" if filler == r"u+m+" else "uh" if filler == r"u+h+" else filler
+            found[key] = found.get(key, 0) + len(matches)
     return {"total": sum(found.values()), "breakdown": found}
 
 
@@ -27,6 +30,19 @@ def type_token_ratio(tokens: list[str]) -> float:
     if not tokens:
         return 0.0
     return len(set(tokens)) / len(tokens)
+
+def mattr(tokens: list[str], window: int = 25) -> float:
+    """Moving-Average TTR: har 'window' words ka TTR nikaal ke average leta hai.
+    Text lamba ho ya chhota, score comparable rehta hai."""
+    if len(tokens) < window:
+        return type_token_ratio(tokens)  # bahut chhota text: normal TTR
+    ratios = []
+    for i in range(len(tokens) - window + 1):
+        chunk = tokens[i:i + window]
+        ratios.append(len(set(chunk)) / window)
+    return sum(ratios) / len(ratios)
+
+
 
 
 def average_sentence_length(text: str) -> float:
@@ -46,4 +62,5 @@ def analyze_text(text: str) -> dict:
         "filler_count": fillers["total"],
         "fillers": fillers["breakdown"],
         "avg_sentence_length": round(average_sentence_length(text), 1),
+        "mattr": round(mattr(tokens), 2),
     }
