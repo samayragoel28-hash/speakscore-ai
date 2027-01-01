@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-
+from app.services.scoring import score_fluency, score_overall, score_vocabulary
 
 from app.services.audio_conversion import convert_to_wav
 from app.services.transcription import transcribe_wav
@@ -53,6 +53,15 @@ def create_assessment(file: UploadFile = File(...)):
     pauses = analyze_pauses(str(wav_path))
     rates = compute_rates(result["words"], pauses["speech_seconds"])
     text_stats = analyze_text(result["text"])
+    fluency = score_fluency(
+        articulation_wpm=rates["articulation_rate_wpm"],
+        pause_count=pauses["pause_count"],
+        duration_seconds=pauses["duration_seconds"],
+        filler_count=text_stats["filler_count"],
+        word_count=text_stats["word_count"],
+    )
+    vocabulary = score_vocabulary(text_stats["mattr"], text_stats["word_count"])
+    overall = score_overall(fluency, vocabulary)
     return {
         "original_name": file.filename,
         "transcript": result["text"],
@@ -62,6 +71,11 @@ def create_assessment(file: UploadFile = File(...)):
         "pauses": pauses,
         "rates": rates,
          "text_stats": text_stats,
+         "scores": {
+            "overall": overall,
+            "fluency": fluency,
+            "vocabulary": vocabulary,
+        },
         "words": result["words"],
     }
 

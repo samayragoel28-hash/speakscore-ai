@@ -16,5 +16,6 @@ def analyze_text_endpoint(body: TextRequest):
     if not body.text.strip():
         raise HTTPException(status_code=400, detail="text cannot be empty")
     result = analyze_text(body.text)
-    result["vocabulary"] = score_vocabulary(result["type_token_ratio"], result["word_count"])
-    return result
+    result["vocabulary"] = score_vocabulary(result["mattr"], result["word_count"])
+    return result 
+

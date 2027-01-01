@@ -1,6 +1,7 @@
-# Scoring engine v1. Har score 0-100 hota hai aur saath me "evidence" (kaaran) deta hai.
+# Scoring engine v1. Har score 0-100 hota hai aur saath me evidence (kaaran) deta hai.
 # Ye IELTS-inspired PRACTICE score hai, official band nahi.
-# Thresholds meri shuruaati guess hain. Day 28-29 me human ratings se compare karke tune karenge.
+# Saare thresholds shuruaati andaze hain. Day 28-29 me human ratings se tune honge.
+
 
 
 def lower_is_better(value: float, good: float, bad: float) -> float:
@@ -13,6 +14,7 @@ def lower_is_better(value: float, good: float, bad: float) -> float:
 
 
 def higher_is_better(value: float, bad: float, good: float) -> float:
+    """value >= good -> 100, value <= bad -> 0, beech me seedhi line."""
     if value >= good:
         return 100.0
     if value <= bad:
@@ -21,7 +23,7 @@ def higher_is_better(value: float, bad: float, good: float) -> float:
 
 
 def range_score(value: float, low: float, high: float, floor: float, ceil: float) -> float:
-    """low..high ke beech 100. Usse bahar jaate hi ghatta hai (floor/ceil pe 0)."""
+    """low..high ke beech 100. Bahar jaate hi ghatta hai (floor/ceil pe 0)."""
     if low <= value <= high:
         return 100.0
     if value < low:
@@ -37,13 +39,28 @@ def verdict(score: float) -> str:
     return "needs work"
 
 
-def score_fluency(wpm: float, pause_count: int, duration_seconds: float, filler_count: int, word_count: int) -> dict:
+def confidence_from_duration(duration_seconds: float) -> str:
+    """Chhoti clip = kam evidence."""
+    if duration_seconds < 20:
+        return "low"
+    if duration_seconds < 45:
+        return "medium"
+    return "high"
+
+
+def score_fluency(
+    articulation_wpm: float,
+    pause_count: int,
+    duration_seconds: float,
+    filler_count: int,
+    word_count: int,
+) -> dict:
     minutes = max(duration_seconds / 60, 0.1)
     pauses_per_min = pause_count / minutes
     fillers_per_100 = (filler_count / word_count * 100) if word_count else 0.0
 
-    # Comfortable speaking pace roughly 110-160 words/min hota hai.
-    pace = range_score(wpm, low=110, high=160, floor=60, ceil=220)
+    # Articulation rate (sirf bolte waqt ki speed): comfortable ~110-160 wpm.
+    pace = range_score(articulation_wpm, low=110, high=160, floor=60, ceil=220)
     pauses = lower_is_better(pauses_per_min, good=2, bad=8)
     fillers = lower_is_better(fillers_per_100, good=2, bad=10)
 
@@ -52,25 +69,60 @@ def score_fluency(wpm: float, pause_count: int, duration_seconds: float, filler_
 
     return {
         "score": round(score),
+        "confidence": confidence_from_duration(duration_seconds),
         "evidence": [
-            {"signal": "Speaking pace", "value": f"{wpm:.0f} wpm (comfortable: 110-160)", "verdict": verdict(pace)},
-            {"signal": "Long pauses", "value": f"{pause_count} ({pauses_per_min:.1f} per min)", "verdict": verdict(pauses)},
-            {"signal": "Filler words", "value": f"{filler_count} ({fillers_per_100:.1f} per 100 words)", "verdict": verdict(fillers)},
+            {
+                "signal": "Speaking pace (articulation rate)",
+                "value": f"{articulation_wpm:.0f} wpm (comfortable: 110-160)",
+                "verdict": verdict(pace),
+            },
+            {
+                "signal": "Long pauses",
+                "value": f"{pause_count} ({pauses_per_min:.1f} per min)",
+                "verdict": verdict(pauses),
+            },
+            {
+                "signal": "Filler words",
+                "value": f"{filler_count} ({fillers_per_100:.1f} per 100 words)",
+                "verdict": verdict(fillers),
+                "note": "Detected with a prompted Whisper model; some um/uh may be missed or added, and 'like' can be a normal word.",
+            },
         ],
     }
 
 
-def score_vocabulary(type_token_ratio: float, word_count: int) -> dict:
-    variety = higher_is_better(type_token_ratio, bad=0.3, good=0.65)
+def score_vocabulary(mattr: float, word_count: int) -> dict:
+    # MATTR (25-word window) length ka asar kam leta hai, isliye plain TTR se fair hai.
+    variety = higher_is_better(mattr, bad=0.55, good=0.85)
 
-    # Bahut chhota answer = kam evidence, isliye confidence low batao.
     confidence = "low" if word_count < 40 else "medium" if word_count < 100 else "high"
 
     return {
         "score": round(variety),
         "confidence": confidence,
         "evidence": [
-            {"signal": "Vocabulary variety", "value": f"{type_token_ratio:.2f} (higher = more varied)", "verdict": verdict(variety)},
-            {"signal": "Answer length", "value": f"{word_count} words", "verdict": "good" if word_count >= 60 else "okay"},
+            {
+                "signal": "Vocabulary variety (MATTR)",
+                "value": f"{mattr:.2f} (higher = more varied)",
+                "verdict": verdict(variety),
+            },
+            {
+                "signal": "Answer length",
+                "value": f"{word_count} words",
+                "verdict": "good" if word_count >= 60 else "okay",
+            },
         ],
     }
+
+
+def score_overall(fluency: dict, vocabulary: dict) -> dict:
+    """Abhi sirf 2 criteria. Grammar aur pronunciation aane par isme judenge."""
+    score = 0.6 * fluency["score"] + 0.4 * vocabulary["score"]
+    return {
+        "score": round(score),
+        "label": "IELTS-inspired practice score (not an official IELTS band)",
+        "based_on": ["fluency", "vocabulary"],
+        "missing": ["grammar", "pronunciation"],
+    }
+
+
