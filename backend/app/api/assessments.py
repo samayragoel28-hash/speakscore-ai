@@ -1,5 +1,12 @@
 import uuid
 import time
+import json
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.db.database import get_db
+from app.db.models import Assessment, Mistake
 
 from app.services.text_analysis import analyze_text
 from app.services.audio_features import analyze_pauses
@@ -15,6 +22,8 @@ from app.services.scoring import score_fluency, score_grammar, score_overall, sc
 
 from app.services.audio_conversion import convert_to_wav
 from app.services.transcription import transcribe_wav
+
+
 
 router = APIRouter()
 
@@ -45,7 +54,7 @@ def upload_audio(file: UploadFile = File(...)):
 
 
 @router.post("/assessments")
-def create_assessment(file: UploadFile = File(...)):
+def create_assessment(file: UploadFile = File(...), db: Session = Depends(get_db)):
     saved_path = save_upload(file)
 
     try:
@@ -92,7 +101,8 @@ def create_assessment(file: UploadFile = File(...)):
         grammar_info = {"available": False, "error": str(e)}
 
     overall = score_overall(fluency, vocabulary, grammar_score)
-    return {
+
+    response = {
         "original_name": file.filename,
         "transcript": result["text"],
         "duration_seconds": result["duration_seconds"],
@@ -100,8 +110,8 @@ def create_assessment(file: UploadFile = File(...)):
         "low_confidence_words": low_conf,
         "pauses": pauses,
         "rates": rates,
-         "text_stats": text_stats,
-         "grammar": grammar_info,
+        "text_stats": text_stats,
+        "grammar": grammar_info,
         "scores": {
             "overall": overall,
             "fluency": fluency,
@@ -110,6 +120,33 @@ def create_assessment(file: UploadFile = File(...)):
         },
         "words": result["words"],
     }
+
+    record = Assessment(
+        original_name=file.filename,
+        transcript=result["text"],
+        duration_seconds=result["duration_seconds"],
+        overall_score=overall["score"],
+        fluency_score=fluency["score"],
+        vocabulary_score=vocabulary["score"],
+        grammar_score=grammar_score["score"] if grammar_score else None,
+        full_result_json=json.dumps(response),
+    )
+    for m in grammar_info.get("mistakes", []):
+        record.mistakes.append(Mistake(
+            category=m.get("category", "Other"),
+            original=m.get("original", ""),
+            correction=m.get("correction", ""),
+            explanation=m.get("explanation", ""),
+        ))
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+
+    response["id"] = record.id
+    return response
+
+
+    
 
 
         
