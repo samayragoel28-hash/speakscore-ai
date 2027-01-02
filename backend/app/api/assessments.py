@@ -1,4 +1,6 @@
 import uuid
+import time
+
 from app.services.text_analysis import analyze_text
 from app.services.audio_features import analyze_pauses
 from app.services.fluency_features import compute_rates
@@ -6,7 +8,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from app.services.scoring import score_fluency, score_overall, score_vocabulary
+from collections import Counter
+
+from app.services.grammar import check_grammar
+from app.services.scoring import score_fluency, score_grammar, score_overall, score_vocabulary
 
 from app.services.audio_conversion import convert_to_wav
 from app.services.transcription import transcribe_wav
@@ -60,8 +65,33 @@ def create_assessment(file: UploadFile = File(...)):
         filler_count=text_stats["filler_count"],
         word_count=text_stats["word_count"],
     )
+
+    t0 = time.perf_counter()
+    result = transcribe_wav(wav_path)
+    print(f"Whisper: {time.perf_counter() - t0:.1f}s")
+
+    t0 = time.perf_counter()
+    g = check_grammar(result["text"], low_conf)
+    print(f"Grammar LLM: {time.perf_counter() - t0:.1f}s")
+    
     vocabulary = score_vocabulary(text_stats["mattr"], text_stats["word_count"])
-    overall = score_overall(fluency, vocabulary)
+    grammar_info = {"available": False}
+    grammar_score = None
+
+    try:
+        g = check_grammar(result["text"], low_conf)
+        categories = Counter(m.get("category", "Other") for m in g["mistakes"])
+        grammar_info = {
+            "available": True,
+            "mistake_count": len(g["mistakes"]),
+            "by_category": dict(categories),
+            "mistakes": g["mistakes"],
+        }
+        grammar_score = score_grammar(len(g["mistakes"]), text_stats["word_count"])
+    except RuntimeError as e:
+        grammar_info = {"available": False, "error": str(e)}
+
+    overall = score_overall(fluency, vocabulary, grammar_score)
     return {
         "original_name": file.filename,
         "transcript": result["text"],
@@ -71,10 +101,12 @@ def create_assessment(file: UploadFile = File(...)):
         "pauses": pauses,
         "rates": rates,
          "text_stats": text_stats,
-         "scores": {
+         "grammar": grammar_info,
+        "scores": {
             "overall": overall,
             "fluency": fluency,
             "vocabulary": vocabulary,
+            "grammar": grammar_score,
         },
         "words": result["words"],
     }

@@ -115,14 +115,36 @@ def score_vocabulary(mattr: float, word_count: int) -> dict:
     }
 
 
-def score_overall(fluency: dict, vocabulary: dict) -> dict:
-    """Abhi sirf 2 criteria. Grammar aur pronunciation aane par isme judenge."""
-    score = 0.6 * fluency["score"] + 0.4 * vocabulary["score"]
+def score_overall(fluency: dict, vocabulary: dict, grammar: dict | None = None) -> dict:
+    if grammar is None:
+        score = 0.6 * fluency["score"] + 0.4 * vocabulary["score"]
+        based_on, missing = ["fluency", "vocabulary"], ["grammar", "pronunciation"]
+    else:
+        score = 0.4 * fluency["score"] + 0.25 * vocabulary["score"] + 0.35 * grammar["score"]
+        based_on, missing = ["fluency", "vocabulary", "grammar"], ["pronunciation"]
+
     return {
         "score": round(score),
         "label": "IELTS-inspired practice score (not an official IELTS band)",
-        "based_on": ["fluency", "vocabulary"],
-        "missing": ["grammar", "pronunciation"],
+        "based_on": based_on,
+        "missing": missing,
     }
 
+def score_grammar(mistake_count: int, word_count: int) -> dict:
+    """Mistakes per 100 words. Kam = behtar."""
+    per_100 = (mistake_count / word_count * 100) if word_count else 0.0
+    score = lower_is_better(per_100, good=2, bad=15)
+    confidence = "low" if word_count < 40 else "medium" if word_count < 100 else "high"
 
+    return {
+        "score": round(score),
+        "confidence": confidence,
+        "evidence": [
+            {
+                "signal": "Grammar mistakes",
+                "value": f"{mistake_count} ({per_100:.1f} per 100 words)",
+                "verdict": verdict(score),
+                "note": "Found by an LLM on an automatic transcript; it can miss or over-report mistakes.",
+            }
+        ],
+    }
