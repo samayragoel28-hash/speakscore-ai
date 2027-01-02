@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.db.models import Assessment
 
+from app.services.mistake_memory import practice_suggestions, recurring_patterns, top_categories
+
 router = APIRouter()
 
 
@@ -33,3 +35,15 @@ def get_assessment(assessment_id: int, db: Session = Depends(get_db)):
     result = record.full_result()
     result["id"] = record.id
     return result
+
+@router.get("/mistake-memory")
+def mistake_memory(db: Session = Depends(get_db)):
+    total_sessions = db.query(Assessment).count()
+    patterns = recurring_patterns(db)
+    return {
+        "total_sessions": total_sessions,
+        "top_categories": top_categories(db),
+        "recurring_patterns": patterns,
+        "practice_suggestions": practice_suggestions(patterns),
+        "note": "A pattern needs the same category in at least 2 different recordings.",
+    }
